@@ -207,7 +207,7 @@ export const about = {
 
 // Replace with your real team. Set to [] to hide the team section.
 export const team = [
-  { name: 'Founder name', role: 'Founder and lead counsellor' },
-  { name: 'Team member', role: 'Student counsellor' },
-  { name: 'Team member', role: 'Career advisor' },
+  { name: 'Amarjeet Kumar', role: 'Founder and lead counsellor' },
+  { name: 'Amarjeet Kumar', role: 'Student counsellor' },
+  { name: 'Amarjeet Kumar', role: 'Career advisor' },
 ]
