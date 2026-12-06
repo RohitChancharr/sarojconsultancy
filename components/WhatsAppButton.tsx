@@ -1,31 +1,16 @@
-type Props = {
-  title: string
-  subtitle: string
-  children?: React.ReactNode
-}
+import { MessageCircle } from 'lucide-react'
+import { waLink } from '@/lib/contact'
 
-export default function PageHeader({ title, subtitle, children }: Props) {
+export default function WhatsAppButton() {
   return (
-    <section className="border-b border-[#d6e0f2] bg-[#f3f6fc]">
-      <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
-        <h1 className="display hero-rise max-w-3xl text-4xl font-bold leading-[1.05] text-[#0e2347] md:text-5xl">
-          {title}
-        </h1>
-        <p
-          className="hero-rise mt-4 max-w-2xl text-lg text-[#3d4f72]"
-          style={{ '--i': 1 } as React.CSSProperties}
-        >
-          {subtitle}
-        </p>
-        {children && (
-          <div
-            className="hero-rise mt-7 flex flex-wrap gap-3"
-            style={{ '--i': 2 } as React.CSSProperties}
-          >
-            {children}
-          </div>
-        )}
-      </div>
-    </section>
+    <a
+      href={waLink('Hello, I would like to know more about your services.')}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Chat with us on WhatsApp"
+      className="fixed bottom-5 right-5 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-[#25d366] text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0e2347]"
+    >
+      <MessageCircle aria-hidden="true" className="h-7 w-7" />
+    </a>
   )
 }
