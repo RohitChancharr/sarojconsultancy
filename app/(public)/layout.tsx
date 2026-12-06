@@ -2,6 +2,7 @@ import Navbar from '@/components/Navbar'
 import Footer from '@/components/Footer'
 import WhatsAppButton from '@/components/WhatsAppButton'
 import { site } from '@/lib/site'
+import BookingPopup from '@/components/BookingPopup'
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -29,6 +30,7 @@ export default function PublicLayout({ children }: { children: React.ReactNode }
       <main className="flex-1 bg-white">{children}</main>
       <Footer />
       <WhatsAppButton />
+      <BookingPopup />
     </>
   )
 }

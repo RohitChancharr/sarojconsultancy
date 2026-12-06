@@ -48,7 +48,7 @@ export const PEOPLE = {
         type: 'text',
         suggestions: allCourses,
       },
-      { key: 'target_country', label: 'Target country', type: 'text' },
+      { key: 'target_country', label: 'Preferred state or city', type: 'text' },
       { key: 'notes', label: 'Notes', type: 'textarea' },
     ] as Field[],
   },

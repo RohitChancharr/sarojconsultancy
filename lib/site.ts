@@ -1,6 +1,6 @@
 export const site = {
   name: 'Saroj Consultancy',
-  tagline: 'Your trusted partner for study abroad and career success',
+    tagline: 'Honest student and job counselling in India. Your dream, our support.',
   phone: '+91 7091890092 ',
   email: 'thakuramarjeetsharma108@gmail.com',
   address: 'Amarpur, Bhaganbigha, Bihar, India, 803118',

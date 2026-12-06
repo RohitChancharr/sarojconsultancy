@@ -1,14 +1,22 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { site } from '@/lib/site'
-import { HOURS_TEXT } from '@/lib/booking'
+import { HOURS_TEXT, parseDate } from '@/lib/booking'
 import { telLink, waLink } from '@/lib/contact'
 import Reveal from '@/components/Reveal'
 import Counter from '@/components/Counter'
 import Icon from '@/components/Icon'
 import HomeHero from '@/components/home/HomeHero'
 import { btnGold, btnGhostDark } from '@/components/ui'
-import { services, promises, faqs, type Service } from '@/lib/home-content'
+import {
+  services,
+  promises,
+  faqs,
+  intro,
+  checklist,
+  whatsappChannel,
+  type Service,
+} from '@/lib/home-content'
 
 type Highlight = {
   id: string
@@ -19,25 +27,76 @@ type Highlight = {
   stat_value: number | null
 }
 
+type Vacancy = {
+  id: string
+  title: string
+  company: string
+  image_url: string | null
+  location: string | null
+  job_type: string | null
+  last_date: string | null
+}
+
+type College = {
+  id: string
+  name: string
+  image_url: string | null
+  location: string | null
+  college_type: string | null
+  courses: string | null
+}
+
 const categoryLabel: Record<string, string> = {
   student: 'Student success',
   job: 'Career success',
   general: 'Highlight',
 }
 
+const initials = (s: string) =>
+  s
+    .split(' ')
+    .map((w) => w[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+
 // Never let a database hiccup break the homepage
-async function getHighlights(): Promise<Highlight[]> {
+async function getData() {
+  const empty = {
+    items: [] as Highlight[],
+    vacancies: [] as Vacancy[],
+    colleges: [] as College[],
+  }
   try {
     const supabase = await createClient()
-    const { data } = await supabase
-      .from('achievements')
-      .select('id, title, description, category, image_url, stat_value')
-      .eq('is_published', true)
-      .order('created_at', { ascending: false })
-      .limit(24)
-    return (data ?? []) as Highlight[]
+    const [a, v, c] = await Promise.all([
+      supabase
+        .from('achievements')
+        .select('id, title, description, category, image_url, stat_value')
+        .eq('is_published', true)
+        .order('created_at', { ascending: false })
+        .limit(24),
+      supabase
+        .from('vacancies')
+        .select('id, title, company, image_url, location, job_type, last_date')
+        .eq('is_published', true)
+        .order('created_at', { ascending: false })
+        .limit(12),
+      supabase
+        .from('colleges')
+        .select('id, name, image_url, location, college_type, courses')
+        .eq('is_published', true)
+        .order('created_at', { ascending: false })
+        .limit(3),
+    ])
+    return {
+      items: (a.data ?? []) as Highlight[],
+      vacancies: (v.data ?? []) as Vacancy[],
+      colleges: (c.data ?? []) as College[],
+    }
   } catch {
-    return []
+    return empty
   }
 }
 
@@ -95,9 +154,14 @@ function ServicePanel({ s, dark }: { s: Service; dark: boolean }) {
 }
 
 export default async function HomePage() {
-  const items = await getHighlights()
+  const { items, vacancies: allVacancies, colleges } = await getData()
   const stats = items.filter((i) => i.stat_value !== null).slice(0, 4)
   const stories = items.filter((i) => i.stat_value === null).slice(0, 3)
+
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  const vacancies = allVacancies
+    .filter((v) => !v.last_date || v.last_date >= today)
+    .slice(0, 4)
 
   const faqLd = {
     '@context': 'https://schema.org',
@@ -120,7 +184,7 @@ export default async function HomePage() {
 
       {/* Numbers (managed in Admin > Achievements) */}
       {stats.length > 0 && (
-        <section className="bg-white">
+        <section className="border-t border-[#d6e0f2] bg-white">
           <div className="mx-auto flex max-w-6xl flex-wrap gap-x-16 gap-y-8 px-4 py-12">
             {stats.map((s) => (
               <div key={s.id}>
@@ -134,8 +198,55 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Services */}
+      {/* Who we are, with the logo */}
       <section className="bg-[#f3f6fc]">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:py-24 lg:grid-cols-[0.8fr_1.2fr]">
+          <div className="mx-auto w-full max-w-xs">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.webp"
+              alt={`${site.name} logo`}
+              width={640}
+              height={640}
+              loading="lazy"
+              className="h-auto w-full drop-shadow-[0_20px_30px_rgba(14,35,71,0.25)]"
+            />
+          </div>
+          <div>
+            <h2 className="display max-w-xl text-3xl font-bold text-[#0e2347] md:text-4xl">
+              {intro.title}
+            </h2>
+            {intro.text.map((p) => (
+              <p key={p} className="mt-4 max-w-xl text-lg text-[#3d4f72]">
+                {p}
+              </p>
+            ))}
+            <div className="mt-8 grid gap-6 sm:grid-cols-2">
+              <div className="border-l-2 border-[#f2a900] pl-4">
+                <h3 className="display text-lg font-semibold text-[#0e2347]">For students</h3>
+                <p className="mt-1 text-sm text-[#3d4f72]">
+                  Choose a course and college that fit your marks and your budget.
+                </p>
+                <Link href="/students" className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
+                  Explore student services
+                </Link>
+              </div>
+              <div className="border-l-2 border-[#f2a900] pl-4">
+                <h3 className="display text-lg font-semibold text-[#0e2347]">For job seekers</h3>
+                <p className="mt-1 text-sm text-[#3d4f72]">
+                  Search, apply and get hired, with a resume and interview skills that stand out.
+                </p>
+                <Link href="/jobs" className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
+                  Explore job services
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Services */}
+      <section className="bg-white">
         <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
           <h2 className="display max-w-2xl text-3xl font-bold text-[#0e2347] md:text-4xl">
             Whether you are studying or job hunting, we start by listening.
@@ -150,6 +261,123 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Latest vacancies (managed in Admin > Job vacancies) */}
+      {vacancies.length > 0 && (
+        <section className="bg-[#f3f6fc]">
+          <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 className="display text-3xl font-bold text-[#0e2347] md:text-4xl">
+                Latest job vacancies
+              </h2>
+              <Link href="/vacancies" className="font-medium text-blue-700 hover:underline">
+                See all vacancies
+              </Link>
+            </div>
+            <ul className="mt-10 space-y-4">
+              {vacancies.map((v) => (
+                <li
+                  key={v.id}
+                  className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#d6e0f2] bg-white p-4 sm:flex-nowrap sm:p-5"
+                >
+                  {v.image_url ? (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#d6e0f2] bg-white">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={v.image_url}
+                        alt={`${v.company} logo`}
+                        loading="lazy"
+                        className="h-full w-full object-contain p-1.5"
+                      />
+                    </div>
+                  ) : (
+                    <div className="display flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#0e2347] text-lg font-bold text-[#f2a900]">
+                      {initials(v.company)}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <h3 className="display break-words text-lg font-semibold text-[#0e2347]">
+                      {v.title}
+                    </h3>
+                    <p className="text-sm text-[#3d4f72]">
+                      {v.company}
+                      {v.location ? ` | ${v.location}` : ''}
+                      {v.job_type ? ` | ${v.job_type}` : ''}
+                    </p>
+                    {v.last_date && (
+                      <p className="mt-0.5 text-xs text-[#3d4f72]">
+                        Last date:{' '}
+                        {parseDate(v.last_date).toLocaleDateString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </p>
+                    )}
+                  </div>
+                  <a
+                    href={waLink(`Hello, I want to apply for ${v.title} at ${v.company}.`)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn shrink-0 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white"
+                  >
+                    Apply through us
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {/* Colleges (managed in Admin > Colleges) */}
+      {colleges.length > 0 && (
+        <section className="bg-white">
+          <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 className="display text-3xl font-bold text-[#0e2347] md:text-4xl">
+                Colleges we guide students into
+              </h2>
+              <Link href="/colleges" className="font-medium text-blue-700 hover:underline">
+                See all colleges
+              </Link>
+            </div>
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              {colleges.map((c, i) => (
+                <Reveal key={c.id} delay={i * 100}>
+                  <Link
+                    href="/colleges"
+                    className="card block h-full overflow-hidden rounded-2xl border border-[#d6e0f2] bg-white"
+                  >
+                    {c.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={c.image_url}
+                        alt={c.name}
+                        loading="lazy"
+                        className="h-44 w-full object-cover"
+                      />
+                    ) : (
+                      <div className="dots flex h-44 items-center justify-center bg-[#0e2347] text-[#f2a900]">
+                        <Icon name="graduation" className="h-12 w-12" strokeWidth={1.25} />
+                      </div>
+                    )}
+                    <div className="p-5">
+                      <h3 className="display text-lg font-semibold text-[#0e2347]">{c.name}</h3>
+                      <p className="mt-1 text-sm text-[#3d4f72]">
+                        {[c.location, c.college_type].filter(Boolean).join(' | ')}
+                      </p>
+                      {c.courses && (
+                        <p className="mt-2 line-clamp-2 text-sm text-[#3d4f72]">{c.courses}</p>
+                      )}
+                    </div>
+                  </Link>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Statement */}
       <section className="bg-[#f2a900]">
@@ -188,9 +416,45 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* What to bring */}
+      <section className="bg-[#f3f6fc]">
+        <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
+          <h2 className="display max-w-2xl text-3xl font-bold text-[#0e2347] md:text-4xl">
+            What to bring to your first session
+          </h2>
+          <p className="mt-4 max-w-xl text-[#3d4f72]">
+            Do not worry if you do not have everything. Come anyway, and we will tell you what
+            is missing.
+          </p>
+          <div className="mt-10 grid gap-10 md:grid-cols-2">
+            {(
+              [
+                ['student', 'If you are a student', 'graduation'],
+                ['job', 'If you are a job seeker', 'briefcase'],
+              ] as const
+            ).map(([key, label, icon]) => (
+              <div key={key}>
+                <h3 className="display flex items-center gap-3 text-xl font-semibold text-[#0e2347]">
+                  <Icon name={icon} className="h-6 w-6 text-blue-700" />
+                  {label}
+                </h3>
+                <ul className="mt-4 divide-y divide-[#d6e0f2] border-y border-[#d6e0f2]">
+                  {checklist[key].map((item) => (
+                    <li key={item} className="flex gap-3 py-3 text-[#3d4f72]">
+                      <Icon name="badge" className="mt-0.5 h-5 w-5 shrink-0 text-[#138a49]" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Success stories (managed in Admin > Achievements) */}
       {stories.length > 0 && (
-        <section className="bg-[#f3f6fc]">
+        <section className="bg-white">
           <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <h2 className="display text-3xl font-bold text-[#0e2347] md:text-4xl">
@@ -203,7 +467,7 @@ export default async function HomePage() {
             <div className="mt-10 grid gap-8 md:grid-cols-3">
               {stories.map((a, i) => (
                 <Reveal key={a.id} delay={i * 100}>
-                  <article className="h-full rounded-2xl bg-white p-5">
+                  <article className="h-full rounded-2xl bg-[#f3f6fc] p-5">
                     {a.image_url && (
                       <div className="mb-4 overflow-hidden rounded-xl">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -229,6 +493,36 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      {/* WhatsApp channel */}
+      <section className="bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-12">
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-[#d6e0f2] bg-[#f3f6fc] p-8 md:p-10">
+            <div className="flex items-start gap-4">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#138a49] text-white">
+                <Icon name="chat" className="h-6 w-6" />
+              </span>
+              <div>
+                <h2 className="display text-2xl font-bold text-[#0e2347]">
+                  Get new vacancies and college updates on WhatsApp
+                </h2>
+                <p className="mt-1 max-w-xl text-[#3d4f72]">
+                  Follow our channel to see new job openings and admission updates as soon as we
+                  post them.
+                </p>
+              </div>
+            </div>
+            <a
+              href={whatsappChannel}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn rounded-lg bg-[#138a49] px-6 py-3 font-semibold text-white"
+            >
+              Join our WhatsApp channel
+            </a>
+          </div>
+        </div>
+      </section>
 
       {/* FAQ */}
       <section className="border-t border-[#d6e0f2] bg-white">
@@ -294,7 +588,7 @@ export default async function HomePage() {
                   </div>
                 </div>
               ))}
-                            <div className="flex gap-4">
+              <div className="flex gap-4">
                 <Icon name="chat" className="mt-0.5 h-6 w-6 shrink-0 text-[#f2a900]" />
                 <div>
                   <dt className="text-sm text-blue-200">WhatsApp</dt>
@@ -310,24 +604,6 @@ export default async function HomePage() {
                   </dd>
                 </div>
               </div>
-              {site.whatsappChannel && (
-                <div className="flex gap-4">
-                  <Icon name="megaphone" className="mt-0.5 h-6 w-6 shrink-0 text-[#f2a900]" />
-                  <div>
-                    <dt className="text-sm text-blue-200">WhatsApp channel</dt>
-                    <dd className="mt-0.5 text-base">
-                      <a
-                        href={site.whatsappChannel}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline underline-offset-4 hover:text-[#f2a900]"
-                      >
-                        Follow for updates
-                      </a>
-                    </dd>
-                  </div>
-                </div>
-              )}
             </dl>
           </div>
         </div>

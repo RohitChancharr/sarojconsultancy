@@ -10,10 +10,8 @@ import { waLink } from '@/lib/contact'
 
 export const metadata = {
   title: 'Student Consultancy',
-  description:
-    'Course and college selection, admissions, scholarships and visa guidance. Book a free counselling session.',
+  description: 'Course and college selection, admissions and scholarship guidance in India. Book a counselling session.',
 }
-
 export default function StudentsPage() {
   return (
     <>

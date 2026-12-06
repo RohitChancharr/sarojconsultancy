@@ -35,8 +35,8 @@ export const heroModes: Record<
       { icon: 'chat', title: 'Counselling session', text: 'We listen to your marks, interests, budget and your family’s wishes.' },
       { icon: 'list', title: 'Shortlist', text: 'A short list of courses and colleges, with the fees stated plainly.' },
       { icon: 'file', title: 'Applications', text: 'Forms, documents and deadlines handled together with you.' },
-      { icon: 'plane', title: 'Offer and visa', text: 'Offer letter, scholarship forms, and visa paperwork where needed.' },
-      { icon: 'badge', title: 'Ready to go', text: 'Fee payment guidance and help before you leave for campus.' },
+      { icon: 'award', title: 'Admission and scholarships', text: 'Offer letter, scholarship forms, and fee payment guidance.' },
+      { icon: 'badge', title: 'Ready to join', text: 'Help getting your documents and plans in order before college starts.' },
     ],
   },
   job: {
@@ -77,7 +77,7 @@ export const services: { student: Service; job: Service } = {
       { icon: 'list', title: 'Course and college shortlist', text: 'Options matched to your marks, interests and budget.' },
       { icon: 'file', title: 'Admissions and documents', text: 'Application forms, statements of purpose, and deadlines tracked for you.' },
       { icon: 'award', title: 'Scholarships', text: 'We look for scholarships and financial aid you can apply for.' },
-      { icon: 'plane', title: 'Visa guidance', text: 'Paperwork and interview preparation for study abroad.' },
+      { icon: 'users', title: 'Family guidance', text: 'We explain options, fees and career outcomes so the whole family can decide together.' },
     ],
     chips: ['B.Tech', 'BCA', 'BBA', 'MBA', 'B.Sc', 'B.Com', 'MBBS', 'B.Pharm', 'Nursing', 'LLB'],
     href: '/students',
@@ -163,9 +163,9 @@ export const studentFaqs = [
     q: 'Can I use only part of your service?',
     a: 'Yes. Some students want only a shortlist, others only help with paperwork. Tell us which part you need.',
   },
-  {
-    q: 'Do you help with study abroad?',
-    a: 'We guide you through visa paperwork and interview preparation. Ask us at the counselling session which countries and courses we can support right now.',
+    {
+    q: 'Which colleges and cities do you cover?',
+    a: 'We guide students into colleges in India. Tell us the course and the city or state you prefer, and we will say honestly whether we can help.',
   },
 ]
 
@@ -211,3 +211,29 @@ export const team = [
   { name: 'Amarjeet Kumar', role: 'Student counsellor' },
   { name: 'Amarjeet Kumar', role: 'Career advisor' },
 ]
+export const intro = {
+  title: 'Guidance you can talk to, in plain language',
+  text: [
+    'We help students choose the right course and college in India, and we help job seekers find work that suits them.',
+    'We explain your options, the fees and the risks in plain language, and stay with you from your first question to your joining date.',
+  ],
+}
+
+export const checklist = {
+  student: [
+    '10th and 12th marksheets',
+    'Entrance exam scorecard, if you have taken one',
+    'Aadhaar card or another photo ID',
+    'A few passport-size photos',
+    'Your questions, and a rough idea of your budget',
+  ],
+  job: [
+    'Your latest resume, even if it is rough',
+    'Education certificates',
+    'Experience letters, if you have worked before',
+    'Aadhaar card or another photo ID',
+    'The kind of work and salary you are hoping for',
+  ],
+}
+
+export const whatsappChannel = 'https://whatsapp.com/channel/0029VbEZogk90x2qfRBfv70F'

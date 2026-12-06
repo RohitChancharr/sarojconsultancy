@@ -90,7 +90,7 @@ export default function InquiryForm({ type }: Props) {
           <input name="education" placeholder="Current education (e.g. 12th, B.Sc)" className={inputClass} />
           <div className="grid gap-4 md:grid-cols-2">
             <input name="target_course" placeholder="Course you want" className={inputClass} />
-            <input name="target_country" placeholder="Preferred country" className={inputClass} />
+            <input name="target_country" placeholder="Preferred state or city" className={inputClass} />
           </div>
         </>
       ) : (

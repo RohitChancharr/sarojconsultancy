@@ -181,7 +181,7 @@ export function adminNewInquiry(kind: 'student' | 'job_seeker', r: Row) {
               ['Email', r.email],
               ['Education', r.education],
               ['Target course', r.target_course],
-              ['Target country', r.target_country],
+              ['Preferred state or city', r.target_country],
               ['Note', r.notes],
             ]
           : [
