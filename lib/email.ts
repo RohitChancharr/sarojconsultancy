@@ -3,18 +3,22 @@ import nodemailer from 'nodemailer'
 import { site } from '@/lib/site'
 import { parseDate } from '@/lib/booking'
 
+const brevoKey = process.env.BREVO_API_KEY
+const brevoSender = process.env.BREVO_SENDER_EMAIL
 const resendKey = process.env.RESEND_API_KEY
 const resendFrom = process.env.RESEND_FROM
 const gmailUser = process.env.GMAIL_USER
 const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '')
 export const adminEmail = process.env.ADMIN_NOTIFY_EMAIL
 
+const brevoReady = Boolean(brevoKey && brevoSender)
 const gmailReady = Boolean(gmailUser && gmailPass)
 const resendReady = Boolean(resendKey && resendKey !== 'add-later')
 
-export const emailEnabled = gmailReady || resendReady
-// Gmail can email anyone. Resend can email customers only after a domain is verified.
-export const customerEmailEnabled = gmailReady || (resendReady && Boolean(resendFrom))
+export const emailEnabled = brevoReady || gmailReady || resendReady
+// Brevo and Gmail can email anyone. Resend can email customers only after a domain is verified.
+export const customerEmailEnabled =
+  brevoReady || gmailReady || (resendReady && Boolean(resendFrom))
 
 type Row = Record<string, string | number | null>
 
@@ -41,12 +45,40 @@ export async function sendEmail(opts: {
   const subject = opts.subject.replace(/[\r\n]+/g, ' ').slice(0, 200)
 
   try {
+    // 1. Brevo over HTTPS (works on Render's free plan)
+    if (brevoReady) {
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoKey as string,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: site.name, email: brevoSender },
+          to: [{ email: opts.to }],
+          subject,
+          htmlContent: opts.html,
+          ...(opts.replyTo ? { replyTo: { email: opts.replyTo } } : {}),
+        }),
+      })
+      if (!res.ok) {
+        console.error('Brevo error:', res.status, await res.text())
+        return false
+      }
+      return true
+    }
+
+    // 2. Gmail over SMTP (works on your computer, blocked on Render's free plan)
     if (gmailReady) {
       const transporter = nodemailer.createTransport({
         host: 'smtp.gmail.com',
         port: 465,
         secure: true,
         auth: { user: gmailUser, pass: gmailPass },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
       })
       await transporter.sendMail({
         from: `"${site.name.replace(/"/g, '')}" <${gmailUser}>`,
@@ -58,6 +90,7 @@ export async function sendEmail(opts: {
       return true
     }
 
+    // 3. Resend
     const resend = new Resend(resendKey)
     const { error } = await resend.emails.send({
       from: resendFrom ?? `${site.name} <onboarding@resend.dev>`,
