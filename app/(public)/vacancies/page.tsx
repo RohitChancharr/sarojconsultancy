@@ -2,14 +2,13 @@ import Link from 'next/link'
 import PageHeader from '@/components/PageHeader'
 import Icon from '@/components/Icon'
 import { createClient } from '@/lib/supabase/server'
-import { waLink } from '@/lib/contact'
 import { JOB_TYPES, indiaToday, safeUrl } from '@/lib/listings'
 import { parseDate } from '@/lib/booking'
 import { btnGold } from '@/components/ui'
 
 export const metadata = {
   title: 'Job Vacancies',
-  description: 'Current job openings. Apply through us or directly with the company.',
+  description: 'Current job openings. Book an appointment with us to apply.',
 }
 
 type Vacancy = {
@@ -38,7 +37,13 @@ const initials = (s: string) =>
     .join('')
     .toUpperCase()
 
-function Chip({ icon, children }: { icon: 'pin' | 'briefcase' | 'wallet' | 'award'; children: React.ReactNode }) {
+function Chip({
+  icon,
+  children,
+}: {
+  icon: 'pin' | 'briefcase' | 'wallet' | 'award'
+  children: React.ReactNode
+}) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3f6fc] px-3 py-1 text-sm text-[#0e2347]">
       <Icon name={icon} className="h-4 w-4 text-blue-700" />
@@ -86,7 +91,7 @@ export default async function VacanciesPage({
     <>
       <PageHeader
         title="Job vacancies"
-        subtitle="Current openings we know about. Apply through us and we will help with your resume and interview, or apply directly with the company."
+        subtitle="Current openings we know about. Book an appointment with us and we will help you apply, with your resume and interview preparation."
         icon="briefcase"
       />
 
@@ -140,7 +145,7 @@ export default async function VacanciesPage({
                 look out for you.
               </p>
               <Link href="/book?type=job" className={`${btnGold} mt-6 inline-block`}>
-                Book free career talk
+                Book career talk
               </Link>
             </div>
           ) : (
@@ -208,14 +213,12 @@ export default async function VacanciesPage({
                       )}
 
                       <div className="mt-auto flex flex-wrap gap-3 pt-6">
-                        <a
-                          href={waLink(`Hello, I want to apply for ${v.title} at ${v.company}.`)}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <Link
+                          href={`/book?type=job&vacancy=${encodeURIComponent(`${v.title} at ${v.company}`)}`}
                           className="btn rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white"
                         >
-                          Apply through us
-                        </a>
+                          Book appointment to apply
+                        </Link>
                         {applyUrl && (
                           <a
                             href={applyUrl}

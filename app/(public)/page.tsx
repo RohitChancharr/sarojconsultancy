@@ -198,48 +198,41 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Who we are, with the logo */}
+      {/* Who we are */}
       <section className="bg-[#f3f6fc]">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:py-24 lg:grid-cols-[0.8fr_1.2fr]">
-          <div className="mx-auto w-full max-w-xs">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.webp"
-              alt={`${site.name} logo`}
-              width={640}
-              height={640}
-              loading="lazy"
-              className="h-auto w-full drop-shadow-[0_20px_30px_rgba(14,35,71,0.25)]"
-            />
-          </div>
-          <div>
-            <h2 className="display max-w-xl text-3xl font-bold text-[#0e2347] md:text-4xl">
-              {intro.title}
-            </h2>
-            {intro.text.map((p) => (
-              <p key={p} className="mt-4 max-w-xl text-lg text-[#3d4f72]">
-                {p}
+        <div className="mx-auto max-w-6xl px-4 py-16 md:py-24">
+          <h2 className="display max-w-2xl text-3xl font-bold text-[#0e2347] md:text-4xl">
+            {intro.title}
+          </h2>
+          {intro.text.map((p) => (
+            <p key={p} className="mt-4 max-w-2xl text-lg text-[#3d4f72]">
+              {p}
+            </p>
+          ))}
+          <div className="mt-8 grid max-w-2xl gap-6 sm:grid-cols-2">
+            <div className="border-l-2 border-[#f2a900] pl-4">
+              <h3 className="display text-lg font-semibold text-[#0e2347]">For students</h3>
+              <p className="mt-1 text-sm text-[#3d4f72]">
+                Choose a course and college that fit your marks and your budget.
               </p>
-            ))}
-            <div className="mt-8 grid gap-6 sm:grid-cols-2">
-              <div className="border-l-2 border-[#f2a900] pl-4">
-                <h3 className="display text-lg font-semibold text-[#0e2347]">For students</h3>
-                <p className="mt-1 text-sm text-[#3d4f72]">
-                  Choose a course and college that fit your marks and your budget.
-                </p>
-                <Link href="/students" className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
-                  Explore student services
-                </Link>
-              </div>
-              <div className="border-l-2 border-[#f2a900] pl-4">
-                <h3 className="display text-lg font-semibold text-[#0e2347]">For job seekers</h3>
-                <p className="mt-1 text-sm text-[#3d4f72]">
-                  Search, apply and get hired, with a resume and interview skills that stand out.
-                </p>
-                <Link href="/jobs" className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline">
-                  Explore job services
-                </Link>
-              </div>
+              <Link
+                href="/students"
+                className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline"
+              >
+                Explore student services
+              </Link>
+            </div>
+            <div className="border-l-2 border-[#f2a900] pl-4">
+              <h3 className="display text-lg font-semibold text-[#0e2347]">For job seekers</h3>
+              <p className="mt-1 text-sm text-[#3d4f72]">
+                Search, apply and get hired, with a resume and interview skills that stand out.
+              </p>
+              <Link
+                href="/jobs"
+                className="mt-2 inline-block text-sm font-semibold text-blue-700 hover:underline"
+              >
+                Explore job services
+              </Link>
             </div>
           </div>
         </div>
@@ -315,14 +308,12 @@ export default async function HomePage() {
                       </p>
                     )}
                   </div>
-                  <a
-                    href={waLink(`Hello, I want to apply for ${v.title} at ${v.company}.`)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                                    <Link
+                    href={`/book?type=job&vacancy=${encodeURIComponent(`${v.title} at ${v.company}`)}`}
                     className="btn shrink-0 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white"
                   >
-                    Apply through us
-                  </a>
+                    Book appointment to apply
+                  </Link>
                 </li>
               ))}
             </ul>

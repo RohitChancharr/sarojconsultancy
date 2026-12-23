@@ -1,10 +1,10 @@
 'use client'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import Icon, { type IconName } from '@/components/Icon'
 import {
-  SLOTS,
   CLOSED_DAYS_LABEL,
+  CLOSING_HOUR,
   MAX_DAYS_AHEAD,
   COURSE_GROUPS,
   OTHER_COURSE,
@@ -23,7 +23,6 @@ type Confirmation = {
   type: ApptType
   name: string
   date: string
-  slot: string
   course: string | null
 }
 
@@ -31,7 +30,7 @@ const field =
   'w-full rounded-lg border border-[#c5d3ea] bg-white px-3 py-2.5 text-[#0e2347] placeholder:text-[#7a89a6] transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200 [color-scheme:light]'
 
 const types: { value: ApptType; title: string; text: string; icon: IconName }[] = [
-  { value: 'student', title: 'Student consultancy', text: 'Courses, admissions, visa', icon: 'graduation' },
+  { value: 'student', title: 'Student consultancy', text: 'Courses, admissions, scholarships', icon: 'graduation' },
   { value: 'job', title: 'Job consultancy', text: 'Resume, interviews, placement', icon: 'briefcase' },
 ]
 
@@ -73,19 +72,21 @@ function Step({
   )
 }
 
-export default function BookingForm({ defaultType }: { defaultType?: ApptType }) {
+export default function BookingForm({
+  defaultType,
+  defaultMessage = '',
+}: {
+  defaultType?: ApptType
+  defaultMessage?: string
+}) {
   const [type, setType] = useState<ApptType>(defaultType ?? 'student')
   const [course, setCourse] = useState('')
   const [otherCourse, setOtherCourse] = useState('')
   const [date, setDate] = useState('')
-  const [slot, setSlot] = useState('')
-  const [booked, setBooked] = useState<string[]>([])
-  const [loadingSlots, setLoadingSlots] = useState(false)
   const [dateError, setDateError] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [confirmed, setConfirmed] = useState<Confirmation | null>(null)
-  const latestDate = useRef('')
 
   const now = new Date()
   const today = toDateString(now)
@@ -94,53 +95,25 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
   )
   const nowHours = now.getHours() + now.getMinutes() / 60
 
-  async function loadBooked(d: string) {
-    latestDate.current = d
-    setLoadingSlots(true)
-    const supabase = createClient()
-    const { data, error } = await supabase.rpc('get_booked_slots', { d })
-    if (latestDate.current !== d) return // the user picked another date meanwhile
-    if (error) {
-      setDateError('Could not load available times. Please try again.')
-      setBooked([])
-    } else {
-      setBooked((data ?? []).map((r: { time_slot: string }) => r.time_slot))
-    }
-    setLoadingSlots(false)
-  }
-
   function handleDateChange(value: string) {
     setDate(value)
-    setSlot('')
     setDateError('')
     setError('')
-    if (!value) {
-      setBooked([])
-      return
-    }
-    if (value < today) {
-      setDateError('Please choose today or a future date.')
-      setBooked([])
-      return
-    }
-    if (isClosedDay(value)) {
-      setDateError(`We are closed on ${CLOSED_DAYS_LABEL}. Please choose another day.`)
-      setBooked([])
-      return
-    }
-    loadBooked(value)
+    if (!value) return
+    if (value < today) return setDateError('Please choose today or a future date.')
+    if (isClosedDay(value))
+      return setDateError(`We are closed on ${CLOSED_DAYS_LABEL}. Please choose another day.`)
+    if (value === today && nowHours >= CLOSING_HOUR)
+      return setDateError('Counselling hours are over for today. Please choose another day.')
   }
-
-  const isUnavailable = (s: { label: string; hour: number }) =>
-    booked.includes(s.label) || (date === today && nowHours >= s.hour)
-
-  const allTaken = SLOTS.every(isUnavailable)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setError('')
 
     const form = new FormData(e.currentTarget)
+    if (form.get('company')?.toString()) return // hidden spam trap
+
     const name = form.get('name')?.toString().trim() ?? ''
     const phone = form.get('phone')?.toString().trim() ?? ''
     const email = form.get('email')?.toString().trim() ?? ''
@@ -154,7 +127,6 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
     }
 
     if (!date || dateError) return setError('Please choose a valid date.')
-    if (!slot) return setError('Please select a time slot.')
     if (name.length < 2) return setError('Please enter your full name.')
     if (!/^[0-9+\-\s]{10,15}$/.test(phone))
       return setError('Please enter a valid phone number.')
@@ -172,25 +144,18 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
       phone,
       email,
       appointment_date: date,
-      time_slot: slot,
       message,
       status: 'pending',
     })
     setSubmitting(false)
 
     if (insertError) {
-      if (insertError.code === '23505') {
-        setError('Sorry, that time was just booked by someone else. Please pick another.')
-        setSlot('')
-        loadBooked(date)
-        return
-      }
       setError('Something went wrong. Please try again or call us.')
       return
     }
 
     notifyNew('appointment', id)
-    setConfirmed({ type, name, date, slot, course: courseValue })
+    setConfirmed({ type, name, date, course: courseValue })
   }
 
   function reset() {
@@ -198,8 +163,6 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
     setCourse('')
     setOtherCourse('')
     setDate('')
-    setSlot('')
-    setBooked([])
     setError('')
     setDateError('')
   }
@@ -210,7 +173,6 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
       ['Service', confirmed.type === 'student' ? 'Student consultancy' : 'Job consultancy'],
       ['Course', confirmed.course],
       ['Date', prettyLong(confirmed.date)],
-      ['Time', confirmed.slot],
     ]
     return (
       <div className="pop-in dots mx-auto max-w-2xl rounded-3xl bg-[#0e2347] p-8 text-center text-white md:p-12">
@@ -219,7 +181,8 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
         </span>
         <h2 className="display mt-5 text-3xl font-bold">Appointment requested</h2>
         <p className="mt-2 text-blue-100">
-          Thank you, {confirmed.name}. We will call or message you to confirm.
+          Thank you, {confirmed.name}. We will call or message you to confirm and tell you the
+          time. If you do not see our email, please check your spam folder.
         </p>
         <dl className="mx-auto mt-8 max-w-sm space-y-3 text-left">
           {rows
@@ -252,7 +215,6 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
       ? [{ icon: 'list' as IconName, label: 'Course', value: chosenCourse }]
       : []),
     { icon: 'calendar', label: 'Date', value: date && !dateError ? prettyShort(date) : '' },
-    { icon: 'clock', label: 'Time', value: slot },
   ]
 
   return (
@@ -340,60 +302,17 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
             onChange={(e) => handleDateChange(e.target.value)}
             className={`${field} sm:max-w-xs`}
           />
-          {dateError && <p className="mt-2 text-sm text-red-700">{dateError}</p>}
+          {dateError ? (
+            <p className="mt-2 text-sm text-red-700">{dateError}</p>
+          ) : (
+            <p className="mt-2 text-sm text-[#3d4f72]">
+              We will call or message you to confirm and tell you the time.
+            </p>
+          )}
         </Step>
 
-        {/* 3. Time */}
-        {date && !dateError && (
-          <div className="pop-in">
-            <Step n={3} title="Pick a time">
-              {loadingSlots ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {SLOTS.map((s) => (
-                    <div key={s.label} className="h-11 animate-pulse rounded-lg bg-[#e8effb]" />
-                  ))}
-                </div>
-              ) : allTaken ? (
-                <p className="rounded-lg bg-[#fdf0c8] p-3 text-sm text-[#0e2347]">
-                  All times are taken on this day. Please choose another date.
-                </p>
-              ) : (
-                <>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    {SLOTS.map((s) => {
-                      const off = isUnavailable(s)
-                      const on = slot === s.label
-                      return (
-                        <button
-                          key={s.label}
-                          type="button"
-                          disabled={off}
-                          aria-pressed={on}
-                          onClick={() => setSlot(s.label)}
-                          className={`rounded-lg border px-3 py-2.5 text-sm font-medium transition-all duration-200 ${
-                            off
-                              ? 'cursor-not-allowed border-[#e3e9f4] bg-[#f3f6fc] text-[#9aa7c0] line-through'
-                              : on
-                              ? 'scale-[1.03] border-[#f2a900] bg-[#f2a900] text-[#0e2347] shadow-md'
-                              : 'border-[#c5d3ea] bg-white text-[#0e2347] hover:-translate-y-0.5 hover:border-blue-500 hover:bg-[#e8effb] active:scale-95'
-                          }`}
-                        >
-                          {s.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <p className="mt-3 text-xs text-[#3d4f72]">
-                    Crossed-out times are already booked.
-                  </p>
-                </>
-              )}
-            </Step>
-          </div>
-        )}
-
-        {/* 4. Details */}
-        <Step n={date && !dateError ? 4 : 3} title="Your details">
+        {/* 3. Details */}
+        <Step n={3} title="Your details">
           <div className="space-y-4">
             <div>
               <label htmlFor="b-name" className="mb-1 block text-sm font-medium">
@@ -433,8 +352,23 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
               <label htmlFor="b-message" className="mb-1 block text-sm font-medium">
                 What would you like to discuss? (optional)
               </label>
-              <textarea id="b-message" name="message" rows={3} className={field} />
+              <textarea
+                id="b-message"
+                name="message"
+                rows={3}
+                defaultValue={defaultMessage}
+                maxLength={500}
+                className={field}
+              />
             </div>
+            {/* Hidden spam trap */}
+            <input
+              name="company"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
           </div>
         </Step>
 
@@ -471,7 +405,7 @@ export default function BookingForm({ defaultType }: { defaultType?: ApptType })
         </dl>
         <div className="mt-6 space-y-2 border-t border-white/15 pt-5 text-sm text-blue-100">
           <p>Open {HOURS_TEXT}.</p>
-          <p>We confirm every booking by phone or message.</p>
+          <p>We confirm every booking by phone or message, and tell you the time then.</p>
           <p>
             Need help? Call{' '}
             <a href={telLink} className="font-semibold text-[#f2a900] underline underline-offset-4">

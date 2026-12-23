@@ -1,11 +1,11 @@
 'use client'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import Icon from '@/components/Icon'
 import {
   COURSE_GROUPS,
-  SLOTS,
   CLOSED_DAYS_LABEL,
+  CLOSING_HOUR,
   MAX_DAYS_AHEAD,
   toDateString,
   parseDate,
@@ -44,15 +44,11 @@ export default function QuickBooking({
   const [type, setType] = useState<ApptType>(typeProp ?? 'student')
   const [course, setCourse] = useState('')
   const [date, setDate] = useState('')
-  const [slot, setSlot] = useState('')
-  const [booked, setBooked] = useState<string[]>([])
-  const [loadingSlots, setLoadingSlots] = useState(false)
   const [days, setDays] = useState<string[]>([])
   const [dateError, setDateError] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [done, setDone] = useState<{ name: string; date: string; slot: string; type: ApptType } | null>(null)
-  const latest = useRef('')
+  const [done, setDone] = useState<{ name: string; date: string; type: ApptType } | null>(null)
 
   // Follow the hero's Student / Job switch
   useEffect(() => {
@@ -62,13 +58,12 @@ export default function QuickBooking({
   // The next few open days, shown as quick buttons
   useEffect(() => {
     const n = new Date()
-    const lastHour = SLOTS[SLOTS.length - 1].hour
     const nowH = n.getHours() + n.getMinutes() / 60
     const out: string[] = []
     for (let i = 0; out.length < 6 && i < MAX_DAYS_AHEAD; i++) {
       const ds = toDateString(new Date(n.getFullYear(), n.getMonth(), n.getDate() + i))
       if (isClosedDay(ds)) continue
-      if (i === 0 && nowH >= lastHour) continue
+      if (i === 0 && nowH >= CLOSING_HOUR) continue
       out.push(ds)
     }
     setDays(out)
@@ -81,46 +76,17 @@ export default function QuickBooking({
   )
   const nowHours = now.getHours() + now.getMinutes() / 60
 
-  async function loadBooked(d: string) {
-    latest.current = d
-    setLoadingSlots(true)
-    const supabase = createClient()
-    const { data, error } = await supabase.rpc('get_booked_slots', { d })
-    if (latest.current !== d) return
-    if (error) {
-      setDateError('Could not load available times. Please try again.')
-      setBooked([])
-    } else {
-      setBooked((data ?? []).map((r: { time_slot: string }) => r.time_slot))
-    }
-    setLoadingSlots(false)
-  }
-
   function pickDate(value: string) {
     setDate(value)
-    setSlot('')
     setDateError('')
     setError('')
-    if (!value) {
-      setBooked([])
-      return
-    }
-    if (value < today) {
-      setDateError('Please choose today or a future date.')
-      setBooked([])
-      return
-    }
-    if (isClosedDay(value)) {
-      setDateError(`We are closed on ${CLOSED_DAYS_LABEL}. Please choose another day.`)
-      setBooked([])
-      return
-    }
-    loadBooked(value)
+    if (!value) return
+    if (value < today) return setDateError('Please choose today or a future date.')
+    if (isClosedDay(value))
+      return setDateError(`We are closed on ${CLOSED_DAYS_LABEL}. Please choose another day.`)
+    if (value === today && nowHours >= CLOSING_HOUR)
+      return setDateError('Counselling hours are over for today. Please choose another day.')
   }
-
-  const unavailable = (s: { label: string; hour: number }) =>
-    booked.includes(s.label) || (date === today && nowHours >= s.hour)
-  const allTaken = SLOTS.every(unavailable)
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -134,7 +100,6 @@ export default function QuickBooking({
     const email = form.get('email')?.toString().trim() ?? ''
 
     if (!date || dateError) return setError('Please choose a day.')
-    if (!slot) return setError('Please choose a time.')
     if (name.length < 2) return setError('Please enter your full name.')
     if (!/^[0-9+\-\s]{10,15}$/.test(phone)) return setError('Please enter a valid phone number.')
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
@@ -151,25 +116,18 @@ export default function QuickBooking({
       phone,
       email,
       appointment_date: date,
-      time_slot: slot,
       message: null,
       status: 'pending',
     })
     setSubmitting(false)
 
     if (insertError) {
-      if (insertError.code === '23505') {
-        setError('Sorry, that time was just booked by someone else. Please pick another.')
-        setSlot('')
-        loadBooked(date)
-        return
-      }
       setError('Something went wrong. Please try again or call us.')
       return
     }
 
     notifyNew('appointment', id)
-    setDone({ name, date, slot, type })
+    setDone({ name, date, type })
     onBooked?.()
   }
 
@@ -177,8 +135,6 @@ export default function QuickBooking({
     setDone(null)
     setCourse('')
     setDate('')
-    setSlot('')
-    setBooked([])
     setError('')
     setDateError('')
   }
@@ -195,8 +151,8 @@ export default function QuickBooking({
         </span>
         <h2 className="display mt-4 text-xl font-bold">Appointment requested</h2>
         <p className="mt-2 text-sm text-[#3d4f72]">
-          Thank you, {done.name}. We will call or message you to confirm. If you do not see our
-          email, please check your spam folder.
+          Thank you, {done.name}. We will call or message you to confirm and tell you the time.
+          If you do not see our email, please check your spam folder.
         </p>
         <dl className="mt-5 space-y-2 rounded-xl bg-[#f3f6fc] p-4 text-left text-sm">
           <div className="flex justify-between gap-3">
@@ -208,10 +164,6 @@ export default function QuickBooking({
           <div className="flex justify-between gap-3">
             <dt className="text-[#3d4f72]">Date</dt>
             <dd className="text-right font-medium">{longDate(done.date)}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-[#3d4f72]">Time</dt>
-            <dd className="font-medium">{done.slot}</dd>
           </div>
         </dl>
         <button
@@ -229,7 +181,7 @@ export default function QuickBooking({
     <div className={shell}>
       <h2 className="display text-xl font-bold">Book free counselling</h2>
       <p className="mt-1 text-sm text-[#3d4f72]">
-        Takes about a minute. We confirm by phone or message.
+        Takes about a minute. We confirm the day and tell you the time by phone or message.
       </p>
 
       <form onSubmit={handleSubmit} className="mt-4 space-y-4">
@@ -291,7 +243,7 @@ export default function QuickBooking({
                 onClick={() => pickDate(d)}
                 className={`shrink-0 rounded-lg border px-3 py-2 text-sm font-medium transition-all duration-200 active:scale-95 ${
                   date === d
-                    ? 'border-[#0e2347] bg-[#0e2347] text-white'
+                    ? 'border-[#f2a900] bg-[#f2a900] text-[#0e2347]'
                     : 'border-[#c5d3ea] bg-white text-[#0e2347] hover:border-blue-500'
                 }`}
               >
@@ -313,49 +265,6 @@ export default function QuickBooking({
           />
           {dateError && <p className="mt-2 text-sm text-red-700">{dateError}</p>}
         </fieldset>
-
-        {/* Time */}
-        {date && !dateError && (
-          <div>
-            <div className="mb-1.5 text-sm font-medium">Pick a time</div>
-            {loadingSlots ? (
-              <div className="grid grid-cols-3 gap-2">
-                {SLOTS.map((s) => (
-                  <div key={s.label} className="h-10 animate-pulse rounded-lg bg-[#e8effb]" />
-                ))}
-              </div>
-            ) : allTaken ? (
-              <p className="rounded-lg bg-[#fdf0c8] p-3 text-sm">
-                All times are taken on this day. Please choose another day.
-              </p>
-            ) : (
-              <div className="grid grid-cols-3 gap-2">
-                {SLOTS.map((s) => {
-                  const off = unavailable(s)
-                  const on = slot === s.label
-                  return (
-                    <button
-                      key={s.label}
-                      type="button"
-                      disabled={off}
-                      aria-pressed={on}
-                      onClick={() => setSlot(s.label)}
-                      className={`rounded-lg border px-2 py-2 text-sm font-medium transition-all duration-200 ${
-                        off
-                          ? 'cursor-not-allowed border-[#e3e9f4] bg-[#f3f6fc] text-[#9aa7c0] line-through'
-                          : on
-                          ? 'border-[#f2a900] bg-[#f2a900] text-[#0e2347]'
-                          : 'border-[#c5d3ea] bg-white hover:border-blue-500 hover:bg-[#e8effb] active:scale-95'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-        )}
 
         {/* Details */}
         <div className="space-y-3">

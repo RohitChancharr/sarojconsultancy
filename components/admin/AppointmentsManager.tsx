@@ -1,7 +1,14 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { SLOTS, CLOSED_DAYS_LABEL, toDateString, parseDate, isClosedDay } from '@/lib/booking'
+import {
+  CLOSED_DAYS_LABEL,
+  CLOSING_HOUR,
+  toDateString,
+  parseDate,
+  isClosedDay,
+} from '@/lib/booking'
+import { site } from '@/lib/site'
 import StatusBadge from '@/components/admin/StatusBadge'
 import Dialog from '@/components/admin/Dialog'
 
@@ -13,7 +20,7 @@ export type Appointment = {
   phone: string
   email: string | null
   appointment_date: string
-  time_slot: string
+  time_slot: string | null
   message: string | null
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled'
   created_at: string
@@ -32,11 +39,6 @@ const STATUS_TABS = [
 const inputClass =
   'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm transition focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-200'
 
-const slotIndex = (label: string) => {
-  const i = SLOTS.findIndex((s) => s.label === label)
-  return i === -1 ? 99 : i
-}
-
 const prettyDate = (d: string) =>
   parseDate(d).toLocaleDateString('en-IN', {
     weekday: 'long',
@@ -45,23 +47,34 @@ const prettyDate = (d: string) =>
     year: 'numeric',
   })
 
-/* ---------- Reschedule popup ---------- */
+function waCustomerLink(r: Appointment) {
+  let d = r.phone.replace(/\D/g, '')
+  if (d.length === 11 && d.startsWith('0')) d = d.slice(1)
+  if (d.length === 10) d = `91${d}`
+  const when = prettyDate(r.appointment_date) + (r.time_slot ? ` at ${r.time_slot}` : '')
+  const msg =
+    r.status === 'confirmed'
+      ? `Hello ${r.name}, your appointment at ${site.name} is confirmed for ${when}.${
+          r.time_slot ? '' : ' We will let you know the exact time.'
+        } Please call us if you need to change it.`
+      : `Hello ${r.name}, this is ${site.name} about your appointment request for ${when}.`
+  return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`
+}
+
+/* ---------- Reschedule popup (date only) ---------- */
 function RescheduleDialog({
   row,
-  rows,
   today,
   onClose,
   onSave,
 }: {
   row: Appointment
-  rows: Appointment[]
   today: string
   onClose: () => void
-  onSave: (date: string, slot: string) => Promise<string | null>
+  onSave: (date: string) => Promise<string | null>
 }) {
   const startsValid = row.appointment_date >= today
   const [date, setDate] = useState(startsValid ? row.appointment_date : '')
-  const [slot, setSlot] = useState(startsValid ? row.time_slot : '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -74,32 +87,17 @@ function RescheduleDialog({
     ? 'Please choose today or a future date.'
     : isClosedDay(date)
     ? `Closed on ${CLOSED_DAYS_LABEL}. Please choose another day.`
+    : date === today && nowHours >= CLOSING_HOUR
+    ? 'Counselling hours are over for today. Please choose another day.'
     : ''
-
-  const taken = useMemo(
-    () =>
-      new Set(
-        rows
-          .filter(
-            (r) => r.id !== row.id && r.appointment_date === date && r.status !== 'cancelled'
-          )
-          .map((r) => r.time_slot)
-      ),
-    [rows, row.id, date]
-  )
-
-  const unavailable = (s: { label: string; hour: number }) =>
-    taken.has(s.label) || (date === today && nowHours >= s.hour)
 
   async function submit() {
     if (!date) return setError('Please choose a date.')
     if (dateProblem) return setError(dateProblem)
-    if (!slot) return setError('Please select a time.')
-    if (date === row.appointment_date && slot === row.time_slot)
-      return setError('Choose a different date or time.')
+    if (date === row.appointment_date) return setError('Choose a different date.')
     setBusy(true)
     setError('')
-    const err = await onSave(date, slot)
+    const err = await onSave(date)
     setBusy(false)
     if (err) setError(err)
   }
@@ -107,7 +105,8 @@ function RescheduleDialog({
   return (
     <Dialog title={`Reschedule ${row.name}`} onClose={onClose}>
       <p className="mt-1 text-sm text-gray-600">
-        Currently {prettyDate(row.appointment_date)}, {row.time_slot}
+        Currently {prettyDate(row.appointment_date)}
+        {row.time_slot ? `, ${row.time_slot}` : ''}
       </p>
 
       <label htmlFor="resched-date" className="mb-1 mt-4 block text-sm font-medium">
@@ -120,43 +119,11 @@ function RescheduleDialog({
         min={today}
         onChange={(e) => {
           setDate(e.target.value)
-          setSlot('')
           setError('')
         }}
         className={`${inputClass} sm:max-w-xs`}
       />
       {dateProblem && <p className="mt-2 text-sm text-red-600">{dateProblem}</p>}
-
-      {date && !dateProblem && (
-        <div className="mt-4">
-          <div className="mb-1 text-sm font-medium">New time</div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {SLOTS.map((s) => {
-              const off = unavailable(s)
-              const selected = slot === s.label
-              return (
-                <button
-                  key={s.label}
-                  type="button"
-                  disabled={off}
-                  aria-pressed={selected}
-                  onClick={() => setSlot(s.label)}
-                  className={`rounded-lg border px-2 py-2 text-sm font-medium transition-all duration-200 ${
-                    off
-                      ? 'cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400 line-through'
-                      : selected
-                      ? 'border-blue-700 bg-blue-700 text-white'
-                      : 'border-gray-300 hover:border-blue-600 hover:bg-blue-50 active:scale-95'
-                  }`}
-                >
-                  {s.label}
-                </button>
-              )
-            })}
-          </div>
-          <p className="mt-2 text-xs text-gray-500">Crossed-out times are already booked.</p>
-        </div>
-      )}
 
       {error && (
         <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -176,7 +143,7 @@ function RescheduleDialog({
           disabled={busy}
           className="btn rounded-lg bg-blue-700 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
         >
-          {busy ? 'Saving...' : 'Save new time'}
+          {busy ? 'Saving...' : 'Save new date'}
         </button>
       </div>
     </Dialog>
@@ -278,6 +245,7 @@ function MonthCalendar({
     </div>
   )
 }
+
 async function emailCustomer(id: string, event: 'confirmed' | 'cancelled' | 'rescheduled') {
   try {
     const res = await fetch('/api/notify/appointment-status', {
@@ -291,6 +259,7 @@ async function emailCustomer(id: string, event: 'confirmed' | 'cancelled' | 'res
     return false
   }
 }
+
 /* ---------- Main ---------- */
 export default function AppointmentsManager({
   initialRows,
@@ -372,11 +341,11 @@ export default function AppointmentsManager({
         if (aUp !== bUp) return aUp ? -1 : 1
         const byDate = a.appointment_date.localeCompare(b.appointment_date)
         if (byDate !== 0) return aUp ? byDate : -byDate
-        return slotIndex(a.time_slot) - slotIndex(b.time_slot)
+        return a.created_at.localeCompare(b.created_at)
       })
   }, [rows, status, when, dayFilter, query, today])
 
-    async function updateStatus(row: Appointment, next: Appointment['status']) {
+  async function updateStatus(row: Appointment, next: Appointment['status']) {
     setBusyId(row.id)
     const { data, error } = await supabase
       .from('appointments')
@@ -386,38 +355,29 @@ export default function AppointmentsManager({
       .single()
     setBusyId(null)
     if (error || !data) {
-      notify(
-        false,
-        error?.code === '23505'
-          ? 'That time is now taken by another booking. Reschedule this one first.'
-          : 'Could not update. Please try again.'
-      )
+      notify(false, 'Could not update. Please try again.')
       return
     }
     setRows((rs) => rs.map((r) => (r.id === row.id ? (data as Appointment) : r)))
     const msg = {
       confirmed: 'Appointment confirmed.',
       completed: 'Marked as completed.',
-      cancelled: 'Appointment cancelled. The time is free again.',
+      cancelled: 'Appointment cancelled.',
       pending: 'Appointment restored to pending.',
     }[next]
     const emailed =
       next === 'confirmed' || next === 'cancelled' ? await emailCustomer(row.id, next) : false
     notify(true, emailed ? `${msg} Customer emailed.` : msg)
   }
-  
-   async function reschedule(row: Appointment, date: string, slot: string) {
+
+  async function reschedule(row: Appointment, date: string) {
     const { data, error } = await supabase
       .from('appointments')
-      .update({ appointment_date: date, time_slot: slot })
+      .update({ appointment_date: date, time_slot: null })
       .eq('id', row.id)
       .select()
       .single()
-    if (error || !data) {
-      return error?.code === '23505'
-        ? 'That time is already booked. Please pick another.'
-        : 'Could not reschedule. Please try again.'
-    }
+    if (error || !data) return 'Could not reschedule. Please try again.'
     setRows((rs) => rs.map((r) => (r.id === row.id ? (data as Appointment) : r)))
     setRescheduling(null)
     const emailed = await emailCustomer(row.id, 'rescheduled')
@@ -602,7 +562,7 @@ export default function AppointmentsManager({
                         {d.toLocaleDateString('en-IN', { weekday: 'short', month: 'short' })}
                       </div>
                       <div className="text-2xl font-bold leading-tight">{d.getDate()}</div>
-                      <div className="text-xs">{r.time_slot}</div>
+                      {r.time_slot && <div className="text-xs">{r.time_slot}</div>}
                     </div>
 
                     <div className="min-w-0">
@@ -661,6 +621,14 @@ export default function AppointmentsManager({
                     )}
                     {active && (
                       <>
+                        <a
+                          href={waCustomerLink(r)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg border border-green-600 px-3 py-1.5 text-sm font-medium text-green-700 transition hover:bg-green-50"
+                        >
+                          WhatsApp
+                        </a>
                         <button
                           disabled={busy}
                           onClick={() => setRescheduling(r)}
@@ -706,10 +674,9 @@ export default function AppointmentsManager({
       {rescheduling && (
         <RescheduleDialog
           row={rescheduling}
-          rows={rows}
           today={today}
           onClose={() => setRescheduling(null)}
-          onSave={(date, slot) => reschedule(rescheduling, date, slot)}
+          onSave={(date) => reschedule(rescheduling, date)}
         />
       )}
 
@@ -717,8 +684,9 @@ export default function AppointmentsManager({
         <Dialog title="Delete appointment?" onClose={() => setDeleting(null)}>
           <p className="mt-2 text-sm text-gray-600">
             This permanently deletes the booking for <strong>{deleting.name}</strong> on{' '}
-            {prettyDate(deleting.appointment_date)}, {deleting.time_slot}. To keep a record,
-            use Cancel instead.
+            {prettyDate(deleting.appointment_date)}
+            {deleting.time_slot ? `, ${deleting.time_slot}` : ''}. To keep a record, use Cancel
+            instead.
           </p>
           <div className="mt-6 flex justify-end gap-2">
             <button

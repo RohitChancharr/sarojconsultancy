@@ -58,3 +58,5 @@ export const COURSE_GROUPS = [
 ]
 
 export const OTHER_COURSE = 'Other'
+// Closing time (24-hour clock). Same-day bookings stop after this hour.
+export const CLOSING_HOUR = 17
